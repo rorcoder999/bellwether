@@ -49,6 +49,8 @@ __all__ = [
     "pressure_ratio",
     "density_ratio",
     "mach_from_pressure_ratio",
+    "characteristic_mach",
+    "mach_from_characteristic_mach",
     "area_ratio",
     "mach_from_area_ratio",
     "prandtl_meyer",
@@ -178,6 +180,37 @@ def mach_from_pressure_ratio(p_over_p0, gamma: float):
     if np.any(r <= 0.0) or np.any(r > 1.0):
         raise ValueError("p/p0 must lie in (0, 1]")
     return np.sqrt(2.0 / (gamma - 1.0) * (r ** (-(gamma - 1.0) / gamma) - 1.0))
+
+
+def characteristic_mach(M, gamma: float):
+    """Characteristic Mach number M* = V/a* [-].
+
+    M*^2 = ((g+1)/2 M^2) / (1 + (g-1)/2 M^2)
+
+    Unlike M, this is bounded (M* -> sqrt((g+1)/(g-1)) as M -> inf), which is
+    what makes it the natural variable for transonic small-disturbance work:
+    the Sauer initial line is solved in terms of V/a*, not M.
+    """
+    gamma = _check_gamma(gamma)
+    M = _as_mach(M)
+    return np.sqrt(
+        (0.5 * (gamma + 1.0) * M**2) / (1.0 + 0.5 * (gamma - 1.0) * M**2)
+    )
+
+
+def mach_from_characteristic_mach(M_star, gamma: float):
+    """Mach number from M* = V/a* [-].  Closed form.
+
+    M^2 = 2 M*^2 / ((g+1) - (g-1) M*^2), valid for 0 <= M* < sqrt((g+1)/(g-1)).
+    """
+    gamma = _check_gamma(gamma)
+    ms = np.asarray(M_star, dtype=float)
+    limit = np.sqrt((gamma + 1.0) / (gamma - 1.0))
+    if np.any(ms < 0.0) or np.any(ms >= limit):
+        raise ValueError(
+            "M* must lie in [0, %g) for gamma = %g" % (limit, gamma)
+        )
+    return np.sqrt(2.0 * ms**2 / ((gamma + 1.0) - (gamma - 1.0) * ms**2))
 
 
 def area_ratio(M, gamma: float):
@@ -419,11 +452,18 @@ def mach_from_prandtl_meyer(
     nu: float,
     gamma: float,
     *,
+    guess: float | None = None,
     tol: float = _DEFAULT_TOL,
     max_iter: int = _DEFAULT_MAX_ITER,
     strict: bool = True,
 ) -> SolverResult:
-    """Invert nu -> M [rad -> -].  ``residual`` is |nu(M) - nu| in radians."""
+    """Invert nu -> M [rad -> -].  ``residual`` is |nu(M) - nu| in radians.
+
+    ``guess`` seeds the Newton iteration and is used only if it falls inside the
+    bracket, so a bad guess costs nothing and cannot move the answer.  The MOC
+    corrector calls this once per node per pass with the previous pass's Mach
+    number, which typically halves the iteration count.
+    """
     gamma = _check_gamma(gamma)
     nu = float(nu)
     if not np.isfinite(nu) or nu < 0.0:
@@ -451,16 +491,11 @@ def mach_from_prandtl_meyer(
             raise ValueError(
                 "nu = %g rad implies M > %g at gamma = %g" % (nu, _M_MAX, gamma)
             )
+    x0 = 0.5 * (lo + hi)
+    if guess is not None and lo < float(guess) < hi:
+        x0 = float(guess)
     return _solve_bracketed(
-        f,
-        fprime,
-        lo,
-        hi,
-        0.5 * (lo + hi),
-        tol,
-        max_iter,
-        strict,
-        "Prandtl-Meyer inverse",
+        f, fprime, lo, hi, x0, tol, max_iter, strict, "Prandtl-Meyer inverse"
     )
 
 

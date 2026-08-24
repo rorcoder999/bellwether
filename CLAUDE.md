@@ -49,8 +49,8 @@ the suite — write it early and never let it break.
 
 ## Build phases
 
-1. Gas dynamics + robust solvers + tests                          ← **current**
-2. MOC: initial line, three unit processes, kernel marching
+1. Gas dynamics + robust solvers + tests                          done
+2. MOC: initial line, three unit processes, kernel marching       ← **current**
 3. Contour families: conical, TIC, Rao + export (SU2, STEP, point cloud)
 4. Dual-bell geometry + extension families
 5. Separation criteria + transition prediction + hysteresis
@@ -68,3 +68,21 @@ the suite — write it early and never let it break.
   closed form). Never blur the two.
 - The interpreter is `.venv/` (Python 3.12 — 3.11 was not available on this
   machine; nothing in the codebase depends on the difference).
+
+## Local conventions established in phase 2
+
+- **Characteristic pairing**: C+ leaves a node along `theta + mu` and carries
+  `j_plus = nu - theta`; C- leaves along `theta - mu` and carries
+  `j_minus = nu + theta`. Both are verified against exact spherical source flow
+  in `tests/test_unit_process.py`, which is what pins the pairing, the
+  coefficient and the sign — the planar limit alone cannot see any of them.
+- **Source term at the mean state, not the mean of the coefficients.**
+  `sin(mu) sin(theta)/y` is evaluated once at the segment's mean state. That is
+  the midpoint rule rather than the trapezoid rule, is second order just the
+  same, and is finite on the axis — so the axis process needs no l'Hopital
+  special case.
+- **The start line must be a C- characteristic.** A constant-x start line
+  leaves a near-axis gap that does not shrink with refinement; see README.
+- **Meshes march C- lines from the wall down to the axis**, not C+ lines up
+  from the axis. The other direction puts all the resolution at the axis and
+  steps over the whole throat arc in one line.

@@ -12,13 +12,14 @@ geometry — to RANS.
 
 ## Status
 
-**Phase 1 of 8 complete: gas dynamics foundation.** Everything else is a stub.
+**Phase 1 complete. Phase 2 substantially complete — the contour *designer* is
+deferred to phase 3, see below.** 421 tests green.
 
 | Phase | Module | State |
 |---|---|---|
-| 1 | `core/gasdynamics.py` | done — 298 tests green |
-| 2 | `core/moc/` | not started |
-| 3 | `core/contours/`, `core/export/` | not started |
+| 1 | `core/gasdynamics.py` | done |
+| 2 | `core/moc/` | initial line, 3 unit processes, kernel, streamline tracer — done and verified against an exact solution. Contour design deferred (below). |
+| 3 | `core/contours/`, `core/export/` | not started — also inherits the ideal-contour design problem |
 | 4 | `core/contours/dualbell.py` | not started |
 | 5 | `core/separation.py` | not started |
 | 6 | `core/performance.py` | not started |
@@ -35,6 +36,37 @@ py -3.12 -m venv .venv
 
 `make test` / `make plots` work where GNU make is installed; `.\make.ps1 test`
 is the PowerShell equivalent for machines without it.
+
+## The two things phase 2 found
+
+**The start line decides everything.** The mesh advances by sweeping a C− line
+across the C+ characteristics of the previous line. The lowest of those comes
+from the previous line's axis node — so on a constant-x start line, the first
+C− line does not meet it until it has climbed to ~55% of the wall radius, and
+the triangle below gets one characteristic segment instead of a mesh. That gap
+is a fixed fraction of the radius and **does not shrink with the node count**.
+Measured on conical source flow, where the exact answer is known:
+
+| nodes per line | C− characteristic start | constant-x start |
+|---|---|---|
+| 20  | 2.49e-4 | 9.75e-3 |
+| 40  | 7.19e-5 (×3.5) | 9.34e-3 (×1.04) |
+| 80  | 2.14e-5 (×3.4) | 9.15e-3 (×1.02) |
+| 160 | 6.83e-6 (×3.1) | 9.05e-3 (×1.01) |
+
+Refining the bad start line 8× buys 8% accuracy. The contours it produces are
+smooth, plausible, and wrong by a fixed amount. `tests/test_kernel.py` keeps a
+regression guard on this so nobody quietly reintroduces it.
+
+**Designing a contour is not the same march with a different wall condition.**
+A designed wall node has four unknowns and three equations; the missing one is
+the design intent. The discrete wave-cancellation closure (θ_wall = θ of the
+incident characteristic, exact in planar flow) was implemented and measured: it
+makes the wall angle decay *asymptotically* rather than reach zero at a finite
+station, so the contour length depends on where you stop it — 82 R_t at 3°,
+172 R_t at 0.2°, same geometry. That is a real property of the closure. The
+finite-length ideal contour needs the exit characteristic prescribed and the
+construction run backwards, which is `ideal.py` in phase 3.
 
 ## What phase 1 gives you
 
