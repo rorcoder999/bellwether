@@ -1,0 +1,70 @@
+# BELLWETHER — project context
+
+## What this is
+
+A rocket nozzle design workbench: axisymmetric method-of-characteristics contour
+generation, comparison across conical / truncated-ideal / Rao-bell / dual-bell
+families, separation-based transition prediction, and altitude-swept performance.
+It feeds an existing SU2 CFD pipeline — generated geometry must be directly usable
+as CFD input.
+
+## Non-negotiable rules
+
+1. **The MOC implementation is AXISYMMETRIC, not planar.** The invariants
+   θ ∓ ν = const do NOT hold. Every unit process uses the axisymmetric
+   compatibility equations with predictor-corrector iteration on averaged
+   coefficients. If you find yourself writing `K_minus = theta + nu` as a
+   conserved quantity, stop — that is the planar formulation and it is wrong here.
+2. **The characteristic mesh starts from a curved transonic line**, not a straight
+   sonic line at the throat. Implement Sauer first, structure the code so
+   Kliegel-Levine can replace it. Throat curvature ratio is a user parameter.
+3. **Every empirical correlation carries its source in a docstring** — author,
+   year, publication, table or figure number. This includes Rao's θn/θe charts and
+   every separation criterion. If you do not have a verified source, DO NOT invent
+   coefficients. Raise NotImplementedError with a TODO naming the exact source
+   needed and tell me, so I can supply the digitised values.
+4. **Separation prediction returns a spread, never a single number.** Multiple
+   criteria are evaluated and all results returned with the criterion named. The
+   API must make it awkward to silently pick one.
+5. **SI internally, always.** Conversion only at the boundary. Every function
+   signature documents units.
+6. **Numerical methods report their own convergence.** Iterative solvers return
+   iteration count and residual. Contour generation exposes a mesh-convergence
+   study. Silent non-convergence is a bug.
+7. **Test each unit process before building anything on top of it.** MOC bugs
+   produce contours that look plausible and are wrong; only isolated tests catch
+   them.
+
+## Stack
+
+Python 3.11 · numpy · scipy · pytest · matplotlib. Chemistry (CEA/Cantera) is an
+OPTIONAL extra — core must run with constant-gamma and no heavy deps. CadQuery
+optional for STEP export.
+
+## Testing
+
+`pytest -q` green before any phase is done. The planar-limit test for MOC
+(r → ∞ recovers the Prandtl-Meyer invariants) is the single most important test in
+the suite — write it early and never let it break.
+
+## Build phases
+
+1. Gas dynamics + robust solvers + tests                          ← **current**
+2. MOC: initial line, three unit processes, kernel marching
+3. Contour families: conical, TIC, Rao + export (SU2, STEP, point cloud)
+4. Dual-bell geometry + extension families
+5. Separation criteria + transition prediction + hysteresis
+6. Performance, altitude sweep, trajectory-integrated impulse
+7. UI / plotting layer
+8. Validation suite and parameter sweep driver
+
+## Local conventions established in phase 1
+
+- Every iterative solver returns a `SolverResult`-style object carrying `value`,
+  `iterations`, `residual`, `converged`, and `method`. Rule 6 is enforced by the
+  type, not by discipline.
+- Reference data used in tests is tagged in the test docstring as either
+  LITERATURE (a published table, cited) or ANALYTIC (independently re-derived
+  closed form). Never blur the two.
+- The interpreter is `.venv/` (Python 3.12 — 3.11 was not available on this
+  machine; nothing in the codebase depends on the difference).

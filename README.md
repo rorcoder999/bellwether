@@ -1,0 +1,94 @@
+# BELLWETHER
+
+A nozzle design workbench: axisymmetric method-of-characteristics contour
+generation, comparison across conical / truncated-ideal / Rao-bell / dual-bell
+families, separation-based transition prediction, and altitude-swept
+performance.
+
+It runs *ahead* of the CFD. One SU2 case is hours; a sweep across inflection
+area ratio, extension family and extension length is hundreds of cases. The
+workbench surveys that space and hands the surviving candidates — as SU2-ready
+geometry — to RANS.
+
+## Status
+
+**Phase 1 of 8 complete: gas dynamics foundation.** Everything else is a stub.
+
+| Phase | Module | State |
+|---|---|---|
+| 1 | `core/gasdynamics.py` | done — 298 tests green |
+| 2 | `core/moc/` | not started |
+| 3 | `core/contours/`, `core/export/` | not started |
+| 4 | `core/contours/dualbell.py` | not started |
+| 5 | `core/separation.py` | not started |
+| 6 | `core/performance.py` | not started |
+| 7 | `ui/` | not started |
+| 8 | `validation/` | not started |
+
+## Quick start
+
+```bash
+py -3.12 -m venv .venv
+.venv/Scripts/python.exe -m pip install -e ".[dev]"
+.venv/Scripts/python.exe -m pytest -q
+```
+
+`make test` / `make plots` work where GNU make is installed; `.\make.ps1 test`
+is the PowerShell equivalent for machines without it.
+
+## What phase 1 gives you
+
+```python
+from core import gasdynamics as gd
+
+gd.area_ratio(2.0, 1.4)                                 # 1.6875
+gd.mach_from_area_ratio(25.0, 1.2, "supersonic").value  # branch is mandatory
+gd.prandtl_meyer(2.0, 1.4)                              # radians, always
+gd.characteristic_velocity(1.2, 3500.0, gd.specific_gas_constant(0.022))
+```
+
+Two design decisions worth knowing before you build on it:
+
+**The area-Mach inverse will not guess a branch.** `branch="subsonic"` or
+`"supersonic"` is a required positional argument. Both roots are physical and
+they crowd together near the throat, where `dAR/dM -> 0`; a solver that picks
+for you is a solver that will eventually hand you chamber conditions labelled as
+an exit station.
+
+**Every iterative solve returns a `SolverResult`, not a float.** It carries
+`value`, `iterations`, `residual`, `converged` and `method`, and it raises
+`ConvergenceError` rather than returning an unconverged number — pass
+`strict=False` if you want to inspect the failure instead. That is CLAUDE.md
+rule 6 enforced by the type system rather than by discipline.
+
+## Testing
+
+`tests/test_gasdynamics.py` tags every reference value as either **LITERATURE**
+(NACA Report 1135, gamma = 1.4, cited, compared at the table's own 1e-4
+precision) or **ANALYTIC** (re-derived here by an independent route). Nothing in
+between, and no invented tables: gamma = 1.2 is covered by independent
+derivations — A/A* from mass conservation rather than the area formula,
+nu(M) by quadrature of its defining ODE, c* by two algebraically distinct forms —
+because NACA 1135 tabulates only gamma = 1.4 and fabricating a "published" table
+for 1.2 would break rule 3.
+
+The near-sonic tests (`test_near_sonic_is_robust`, A/A* = 1 + 1e-10) are the ones
+that matter. They are where a naive Newton crosses branches, and they will be the
+first thing to break if the solver is ever "simplified".
+
+## Layout
+
+```
+core/gasdynamics.py    isentropic, area-Mach, Prandtl-Meyer, normal shock, c*
+core/moc/              phase 2 — axisymmetric MOC (the hard part)
+core/contours/         phase 3/4 — conical, TIC, Rao, dual-bell
+core/export/           phase 3 — SU2 geometry + cfg, STEP/IGES, point cloud
+tests/                 pytest
+validation/            phase 8 — Genin & Stark, Sutton C_F, SU2 cross-check
+dev_plots/             eyeball checks; PNGs are gitignored
+ui/                    phase 7 — viewer
+```
+
+Project rules live in `CLAUDE.md` and are not negotiable — particularly that the
+MOC is axisymmetric, that the characteristic mesh starts from a curved transonic
+line, and that no empirical coefficient enters the codebase without a citation.

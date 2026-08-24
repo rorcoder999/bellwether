@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bellwether"
+version = "0.1.0.dev0"
+description = "Axisymmetric MOC nozzle contour generation, dual-bell transition prediction, and altitude-swept performance"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+]
+
+[project.optional-dependencies]
+# Plotting is needed for dev_plots/ and the phase-7 viewer, not for the core.
+plots = ["matplotlib>=3.8"]
+# Chemistry stays optional on purpose: the core must run constant-gamma with no
+# heavy dependency (CLAUDE.md, Stack).
+chem = ["rocketcea>=1.2"]
+cad = ["cadquery>=2.4"]
+dev = ["pytest>=8.0", "matplotlib>=3.8"]
+
+[tool.setuptools]
+packages = ["core", "core.moc", "core.contours", "core.export"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
