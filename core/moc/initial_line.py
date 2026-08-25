@@ -330,6 +330,7 @@ class SauerTransonic:
         *,
         wall_mach: float = 1.05,
         substeps: int = 4000,
+        max_perturbation: float = 0.2,
     ) -> InitialLine:
         """Trace a C- characteristic from the wall down to the axis.
 
@@ -354,6 +355,12 @@ class SauerTransonic:
             the line as short as possible.
         substeps : int
             Integration steps before resampling.
+        max_perturbation : float
+            Refuse to return a line that needed Sauer's series beyond this
+            perturbation.  Rule 6 in spirit: a start line built well outside
+            the solution's validity is not a start line, and returning one
+            quietly would push the failure downstream into a plausible-looking
+            contour.
 
         Raises
         ------
@@ -398,6 +405,23 @@ class SauerTransonic:
             )
 
         points = _resample_to_nodes(path, n_points, self)
+
+        worst = max(abs(self.perturbations(p.x, p.y)[0]) for p in points)
+        if worst > max_perturbation:
+            raise ValueError(
+                "the C- start line needs Sauer's series out to a perturbation of "
+                "u' = %.2f, well past where a *small*-disturbance solution means "
+                "anything (limit set at %.2f).  This is not a tuning problem: the "
+                "start line has to span the throat radius, and the perturbation it "
+                "reaches goes as sqrt(2 / ((gamma + 1) R_tc/R_t)), so R_tc/R_t = "
+                "%.2f cannot be helped by any choice of wall_mach.  Options: raise "
+                "R_tc/R_t (about 40 is needed for u' < 0.15 at gamma = %.2f), "
+                "supply the Kliegel-Levine coefficients so the better transonic "
+                "solution can be used, or pass max_perturbation explicitly and "
+                "accept a qualitative start line."
+                % (worst, max_perturbation, self.curvature_ratio, self.gamma)
+            )
+
         return InitialLine(
             points=points,
             x_station=points[0].x,
@@ -410,22 +434,32 @@ class SauerTransonic:
 
         No closed form here: unlike the axis, the wall radius itself depends on
         x, so M(x, y_wall(x)) has to be inverted numerically.
+
+        The search is bounded to a couple of throat radii rather than to the
+        arc's own extent.  For a gentle throat the arc is enormous, and Sauer's
+        linear-in-x growth runs the perturbation past M* = sqrt((g+1)/(g-1))
+        long before the far end of it -- a region the series says nothing
+        about, and one no start line should be looked for in.
         """
         if wall_mach <= 1.0:
             raise ValueError("wall_mach must be > 1")
 
         def excess(x: float) -> float:
-            return self.flow(x, self.wall_y(x))[0] - wall_mach
+            try:
+                return self.flow(x, self.wall_y(x))[0] - wall_mach
+            except ValueError:
+                # past the series' own limit: certainly above wall_mach
+                return float("inf")
 
-        lo, hi = 0.0, 0.5 * self.radius_of_curvature
-        if excess(lo) > 0.0:
+        limit = min(2.0 * self.throat_radius, 0.9 * self.radius_of_curvature)
+        if excess(0.0) > 0.0:
             return 0.0
-        for _ in range(200):
-            if excess(hi) > 0.0:
-                break
-            hi = 0.5 * (hi + self.radius_of_curvature)
-        else:
-            raise ValueError("the wall never reaches M = %g" % wall_mach)
+        if excess(limit) <= 0.0:
+            raise ValueError(
+                "the wall does not reach M = %g within %g m of the throat"
+                % (wall_mach, limit)
+            )
+        lo, hi = 0.0, limit
         for _ in range(200):
             mid = 0.5 * (lo + hi)
             if excess(mid) > 0.0:

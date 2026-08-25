@@ -12,14 +12,15 @@ geometry — to RANS.
 
 ## Status
 
-**Phase 1 complete. Phase 2 substantially complete — the contour *designer* is
-deferred to phase 3, see below.** 421 tests green.
+**Phases 1–2 complete. Phase 3 partly complete: the closed-form families and
+the whole export path work; the ideal/TIC contour is blocked on two things
+named below.** 514 tests green.
 
 | Phase | Module | State |
 |---|---|---|
 | 1 | `core/gasdynamics.py` | done |
-| 2 | `core/moc/` | initial line, 3 unit processes, kernel, streamline tracer — done and verified against an exact solution. Contour design deferred (below). |
-| 3 | `core/contours/`, `core/export/` | not started — also inherits the ideal-contour design problem |
+| 2 | `core/moc/` | done — verified against an exact solution |
+| 3 | `core/contours/`, `core/export/` | conical, Rao, export (CSV / B-spline / SU2 .geo+.cfg / STEP) done. `ideal.py` blocked — see below |
 | 4 | `core/contours/dualbell.py` | not started |
 | 5 | `core/separation.py` | not started |
 | 6 | `core/performance.py` | not started |
@@ -36,6 +37,24 @@ py -3.12 -m venv .venv
 
 `make test` / `make plots` work where GNU make is installed; `.\make.ps1 test`
 is the PowerShell equivalent for machines without it.
+
+## What you can do with it today
+
+```python
+from core.contours.rao import rao_contour
+from core.export import write_csv, write_spline, write_su2_case
+
+bell = rao_contour(throat_radius=0.05, area_ratio=25.0, gamma=1.2,
+                   theta_n=radians(30), theta_e=radians(9), percent_length=0.8)
+write_su2_case(bell, "runs/")     # bell.geo + bell.cfg, markers already matched
+```
+
+At ε = 25 that 80% bell comes out 20.8% shorter than a 15° cone and recovers
+1.10% of divergence loss — the right order for the family. `gmsh -2 name.geo
+-format su2 -o name.su2` then meshes it, and the `.cfg` already names the same
+markers. Fields the library cannot know — chamber conditions, gas constant,
+back pressure — are written as literal `TODO` values rather than plausible
+defaults, so the case refuses to run until you set them.
 
 ## The two things phase 2 found
 
@@ -66,7 +85,23 @@ makes the wall angle decay *asymptotically* rather than reach zero at a finite
 station, so the contour length depends on where you stop it — 82 R_t at 3°,
 172 R_t at 0.2°, same geometry. That is a real property of the closure. The
 finite-length ideal contour needs the exit characteristic prescribed and the
-construction run backwards, which is `ideal.py` in phase 3.
+construction run backwards, which is `ideal.py`.
+
+## What phase 3 needs from you
+
+Two pieces of source data, both refused rather than guessed (rule 3):
+
+1. **Rao's θn/θe chart.** `rao_contour` is exact given the two angles, but
+   `rao_angles(area_ratio, percent_length)` raises — it needs Sutton & Biblarz
+   9th ed. Fig. 3-14 digitised: θn and θe against area ratio at 60/70/80/90/100%
+   length, ten points per curve. `rao_angles.__doc__` lists exactly what.
+2. **Kliegel–Levine's series coefficients** (AIAA J. 7(7), 1969, eqs. 5–6).
+   Without them no MOC contour can be built at a realistic throat curvature:
+   the start line has to span the throat radius, and Sauer's perturbation there
+   goes as √(2/((γ+1)·R_tc/R_t)), so Rao's own R_tc/R_t = 0.382 would need the
+   series out to u′ ≈ 2.4. Measured: R_tc/R_t = 2 needs 1.05, = 10 needs 0.13,
+   and only above ~40 does it stay under 0.15. `SauerTransonic` refuses beyond
+   that instead of returning a plausible start line.
 
 ## What phase 1 gives you
 

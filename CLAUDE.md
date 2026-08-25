@@ -50,8 +50,9 @@ the suite — write it early and never let it break.
 ## Build phases
 
 1. Gas dynamics + robust solvers + tests                          done
-2. MOC: initial line, three unit processes, kernel marching       ← **current**
-3. Contour families: conical, TIC, Rao + export (SU2, STEP, point cloud)
+2. MOC: initial line, three unit processes, kernel marching       done
+3. Contour families: conical, TIC, Rao + export                   ← **current**
+   (conical + Rao + export done; ideal/TIC blocked on Kliegel-Levine)
 4. Dual-bell geometry + extension families
 5. Separation criteria + transition prediction + hysteresis
 6. Performance, altitude sweep, trajectory-integrated impulse
@@ -86,3 +87,19 @@ the suite — write it early and never let it break.
 - **Meshes march C- lines from the wall down to the axis**, not C+ lines up
   from the axis. The other direction puts all the resolution at the axis and
   steps over the whole throat arc in one line.
+
+## Local conventions established in phase 3
+
+- **One `Contour` type** (`core/contours/base.py`) for every family, and every
+  exporter consumes it. `mach` is `None` for the closed-form families, because
+  a Rao parabola is a shape and inventing a wall Mach for it would be a rule-3
+  violation dressed up as convenience.
+- **Angles are read off the exported curve**, not off the construction's own
+  algebra — `Contour.wall_angle` differentiates x, y. That is what a mesher
+  sees, so that is what the tests check.
+- **Points are allocated by turning, not by arc length.** The throat arc is a
+  few percent of the length and carries all the curvature; splitting points by
+  arc length starves it and a spline through the result cuts the throat corner.
+- **CFD fields that cannot be derived are written as `TODO`**, never as
+  plausible defaults. A config that runs on invented chamber conditions gives a
+  converged answer to a question nobody asked.
