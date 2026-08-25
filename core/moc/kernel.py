@@ -65,6 +65,7 @@ from core.moc.unit_process import (
     interior_point,
     wall_point,
     wall_point_cancelling,
+    wall_point_pressure,
 )
 
 __all__ = [
@@ -73,6 +74,7 @@ __all__ = [
     "WallCondition",
     "prescribed_wall",
     "cancelling_wall",
+    "pressure_wall",
     "advance_line",
     "march",
     "mass_flux",
@@ -165,6 +167,20 @@ def cancelling_wall(**kwargs) -> WallCondition:
 
     def condition(c_plus: FlowPoint, previous_wall: FlowPoint) -> UnitProcessResult:
         return wall_point_cancelling(c_plus, previous_wall, **kwargs)
+
+    return condition
+
+
+def pressure_wall(nu_target, **kwargs) -> WallCondition:
+    """Close each line on a wall designed to follow a prescribed pressure law.
+
+    The well-posed design condition -- see
+    :func:`core.moc.unit_process.wall_point_pressure`.  This is what generates
+    the dual-bell extension families.
+    """
+
+    def condition(c_plus: FlowPoint, previous_wall: FlowPoint) -> UnitProcessResult:
+        return wall_point_pressure(c_plus, previous_wall, nu_target, **kwargs)
 
     return condition
 

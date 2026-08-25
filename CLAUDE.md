@@ -51,9 +51,9 @@ the suite — write it early and never let it break.
 
 1. Gas dynamics + robust solvers + tests                          done
 2. MOC: initial line, three unit processes, kernel marching       done
-3. Contour families: conical, TIC, Rao + export                   ← **current**
-   (conical + Rao + export done; ideal/TIC blocked on Kliegel-Levine)
-4. Dual-bell geometry + extension families
+3. Contour families: conical, TIC, Rao + export                   done
+   (ideal/TIC blocked on Kliegel-Levine)
+4. Dual-bell geometry + extension families                        ← **current**
 5. Separation criteria + transition prediction + hysteresis
 6. Performance, altitude sweep, trajectory-integrated impulse
 7. UI / plotting layer
@@ -103,3 +103,22 @@ the suite — write it early and never let it break.
 - **CFD fields that cannot be derived are written as `TODO`**, never as
   plausible defaults. A config that runs on invented chamber conditions gives a
   converged answer to a question nobody asked.
+
+## Local conventions established in phase 4
+
+- **A design condition must be local to close a node.** `wall_point_pressure`
+  is well posed (4 unknowns, 4 equations) because a wall pressure is a local
+  statement; the ideal contour's "uniform exit flow" is global and is why that
+  one stays open. This is the distinction to check before adding a family.
+- **The extension mesh has no axis.** At an inflection, `theta - mu` is
+  positive, so the C- climbs away from the axis — the axis is outside the
+  extension's domain of dependence. The mesh is closed at the bottom by
+  continuing the C- into undisturbed source flow.
+- **Prove containment by counting, not by estimating.** The bottom boundary's
+  influence travels one node index per line, so `1 - lines/(n-1) > 0` proves
+  the wall never heard it. `dual_bell` refuses to return a design where it
+  does not hold. Measuring how *nearly* undisturbed the boundary is would be
+  the weaker check and would fail for a good design.
+- **Where a family name maps to no distinct curve, say so.** CM is CP under an
+  isentropic model, and the metadata records the aliasing rather than
+  presenting two names for one contour.

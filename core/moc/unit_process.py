@@ -93,6 +93,7 @@ __all__ = [
     "axis_point",
     "wall_point",
     "wall_point_cancelling",
+    "wall_point_pressure",
     "compatibility_residual",
 ]
 
@@ -577,6 +578,101 @@ def wall_point_cancelling(
     assert guess is not None
     return _converged_result(
         guess, iteration, residual, tol, strict, "wall_point_cancelling"
+    )
+
+
+def wall_point_pressure(
+    c_plus: FlowPoint,
+    previous_wall: FlowPoint,
+    nu_target: Callable[[float, float], float],
+    *,
+    axisymmetric: bool = True,
+    tol: float = _DEFAULT_TOL,
+    max_iter: int = _DEFAULT_MAX_ITER,
+    strict: bool = True,
+) -> UnitProcessResult:
+    """Node on a wall being designed to follow a prescribed pressure law.
+
+    This is the other "wall angle being solved" case, and unlike the
+    wave-cancellation one it is **properly determined**.  The four unknowns
+    (x, y, theta, nu) get four equations:
+
+    1. the node lies on the C+ characteristic from ``c_plus``;
+    2. it lies on the streamline continued from ``previous_wall`` (the wall is
+       a streamline);
+    3. the C+ compatibility relation, axisymmetric source term included;
+    4. ``nu_target(x, y)`` -- the design intent.
+
+    Condition 4 is what the ideal contour lacked.  "Uniform exit flow" is a
+    statement about the whole field and cannot close a single node; "the wall
+    pressure here shall be p" is local, and since the flow is isentropic a wall
+    pressure is a wall Mach number is a nu.  That is why the dual-bell
+    extension families can be generated exactly while the ideal contour cannot
+    -- the difference is in the kind of design condition, not in the numerics.
+
+    Parameters
+    ----------
+    nu_target : callable
+        ``nu_target(x, y) -> nu`` [m, m -> rad].  Called with the current
+        estimate of the node's position each pass, so a law expressed in wall
+        radius (as the pressure-gradient families are) works directly.
+
+    Notes
+    -----
+    theta comes out of the compatibility relation rather than going in:
+    theta = nu - j_plus - A xi.  A law that demands more expansion than the
+    incoming characteristic can supply therefore produces a wall that turns
+    outwards without limit, and the caller sees it as an unphysical angle
+    rather than as a silently wrong contour.
+    """
+    delta = 1 if axisymmetric else 0
+    gamma = c_plus.gamma
+
+    guess: FlowPoint | None = None
+    residual = math.inf
+
+    for iteration in range(1, max_iter + 1):
+        if guess is None:
+            alpha_p = c_plus.alpha_plus
+            theta4 = c_plus.theta
+        else:
+            alpha_p = 0.5 * (c_plus.alpha_plus + guess.alpha_plus)
+            theta4 = guess.theta
+        alpha_w = 0.5 * (previous_wall.theta + theta4)
+
+        det = math.sin(alpha_p - alpha_w)
+        if abs(det) < _MIN_INTERSECTION_ANGLE:
+            raise ConvergenceError(
+                "the C+ characteristic is parallel to the wall streamline "
+                "(within %g rad); the pressure law cannot be followed here" % det
+            )
+        bx = previous_wall.x - c_plus.x
+        by = previous_wall.y - c_plus.y
+        ca, sa = math.cos(alpha_p), math.sin(alpha_p)
+        cw, sw = math.cos(alpha_w), math.sin(alpha_w)
+        xi_p = (-bx * sw + by * cw) / det
+        x4 = c_plus.x + xi_p * ca
+        y4 = c_plus.y + xi_p * sa
+        if y4 <= 0.0:
+            raise ConvergenceError(
+                "the designed wall reached the axis at x = %g m" % x4
+            )
+
+        nu4 = float(nu_target(x4, y4))
+        mu_g = guess.mu if guess is not None else c_plus.mu
+        a_plus = _source_coefficient(c_plus, theta4, mu_g, y4, delta)
+        # j_plus = nu - theta is transported along C+, so theta closes it
+        theta4 = nu4 - (c_plus.j_plus + a_plus * xi_p)
+
+        new = _node(x4, y4, theta4, nu4, gamma, guess, "wall_point_pressure")
+        residual = _state_change(guess, new, xi_p)
+        guess = new
+        if residual <= tol:
+            break
+
+    assert guess is not None
+    return _converged_result(
+        guess, iteration, residual, tol, strict, "wall_point_pressure"
     )
 
 
