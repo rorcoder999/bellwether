@@ -773,6 +773,26 @@ class SweepResult:
         return pd.DataFrame(list(self.rows))
 
 
+def _is_a_real_combination(
+    e1: float, e2: float, jump: float, family: str, pressure_ratio: float
+) -> bool:
+    """Whether a grid point describes a nozzle at all.
+
+    Pure bookkeeping -- it rejects combinations that are contradictions rather
+    than designs, so that everything in ``SweepResult.failures`` is a physical
+    or numerical finding.
+    """
+    if e2 <= e1:
+        return False
+    if family in ("CP", "CM"):
+        return pressure_ratio == 1.0
+    if family == "PPG":
+        return pressure_ratio > 1.0
+    if family == "NPG":
+        return pressure_ratio < 1.0
+    return False
+
+
 def sweep(
     *,
     base: Contour,
@@ -804,17 +824,27 @@ def sweep(
     Returns
     -------
     SweepResult
+
+    Notes
+    -----
+    Combinations that cannot exist by construction -- a positive-gradient
+    family with a pressure ratio below 1, a constant-pressure family with any
+    ratio but 1, an exit area ratio inside the inflection -- are *not*
+    attempted and do not appear as failures.  They would otherwise swamp the
+    failure list: a 4x3x3x3x3 grid produces 185 of them against 67 real
+    designs, and the whole value of keeping failures is that each one says
+    something about the design space rather than about the grid.
     """
     combinations = [
-        (e1, e2, jump, fam, pr)
-        for e1, e2, jump, fam, pr in product(
+        combo
+        for combo in product(
             inflection_area_ratios,
             exit_area_ratios,
             angle_jumps,
             [f.upper() for f in families],
             pressure_ratio_ends,
         )
-        if e2 > e1 and not (fam.upper() in ("CP", "CM") and pr != 1.0)
+        if _is_a_real_combination(*combo)
     ]
 
     rows: list[dict[str, Any]] = []

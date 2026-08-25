@@ -416,6 +416,36 @@ class TestSweep:
         )
         assert len(result) + len(result.failures) == 1
 
+    def test_contradictory_combinations_are_never_attempted(self, base):
+        """Failures must be findings, not grid arithmetic.
+
+        A family/pressure-ratio pairing that cannot exist is skipped rather
+        than run and recorded: on a 4x3x3x3x3 grid those outnumber the real
+        designs three to one, and they would bury the failures that actually
+        say something about the design space.
+        """
+        result = sweep(
+            base=base,
+            inflection_area_ratios=(20.0,),
+            exit_area_ratios=(40.0,),
+            angle_jumps=(math.radians(5.0),),
+            families=("CP", "PPG", "NPG"),
+            pressure_ratio_ends=(1.0, 1.2, 0.85),
+            n_points=30,
+        )
+        # exactly one valid pairing per family
+        assert len(result) + len(result.failures) == 3
+        assert {r["family"] for r in result.rows} == {"CP", "PPG", "NPG"}
+        for row in result.rows:
+            if row["family"] == "PPG":
+                assert row["pressure_ratio_end"] > 1.0
+            elif row["family"] == "NPG":
+                assert row["pressure_ratio_end"] < 1.0
+            else:
+                assert row["pressure_ratio_end"] == 1.0
+        for failure in result.failures:
+            assert "needs pressure_ratio_end" not in failure["error"]
+
     def test_failures_are_kept_with_their_reason(self, base):
         """A corner of the design space that will not generate is data."""
         result = sweep(
