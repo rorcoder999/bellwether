@@ -12,6 +12,7 @@ rem      bellwether setup      create .venv and install dependencies
 rem      bellwether demo       build one nozzle of each family, write exports
 rem      bellwether test       run the test suite
 rem      bellwether plots      regenerate the dev_plots figures
+rem      bellwether validate   run the validation suite
 rem      bellwether shell      python REPL with the package importable
 rem      bellwether clean      remove caches and generated figures
 rem ===========================================================================
@@ -29,6 +30,7 @@ if /i "%~1"=="setup"  goto cmd_setup
 if /i "%~1"=="demo"   goto need_venv
 if /i "%~1"=="test"   goto need_venv
 if /i "%~1"=="plots"  goto need_venv
+if /i "%~1"=="validate" goto need_venv
 if /i "%~1"=="shell"  goto need_venv
 if /i "%~1"=="clean"  goto cmd_clean
 if /i "%~1"=="help"   goto cmd_help
@@ -52,15 +54,17 @@ echo     1.  Demo      build one nozzle of each family, write CFD exports
 echo     2.  Test      run the test suite
 echo     3.  Plots     regenerate the figures in dev_plots\
 echo     4.  Shell     python prompt with the package importable
+echo     7.  Validate  run the validation suite
 echo     5.  Setup     create or repair the virtual environment
 echo     6.  Quit
 echo.
 set "CHOICE="
-set /p "CHOICE=  Choose [1-6]: "
+set /p "CHOICE=  Choose [1-7]: "
 echo.
 if "%CHOICE%"=="1" set "ACTION=demo"  & goto need_venv
 if "%CHOICE%"=="2" set "ACTION=test"  & goto need_venv
 if "%CHOICE%"=="3" set "ACTION=plots" & goto need_venv
+if "%CHOICE%"=="7" set "ACTION=validate" & goto need_venv
 if "%CHOICE%"=="4" set "ACTION=shell" & goto need_venv
 if "%CHOICE%"=="5" goto cmd_setup
 if "%CHOICE%"=="6" goto done
@@ -80,6 +84,7 @@ if not defined ACTION set "ACTION=%~1"
 if /i "%ACTION%"=="demo"  goto run_demo
 if /i "%ACTION%"=="test"  goto run_test
 if /i "%ACTION%"=="plots" goto run_plots
+if /i "%ACTION%"=="validate" goto run_validate
 if /i "%ACTION%"=="shell" goto run_shell
 goto cmd_help
 
@@ -109,8 +114,16 @@ if errorlevel 1 goto fail
 if errorlevel 1 goto fail
 "%PY%" dev_plots\plot_dualbell.py
 if errorlevel 1 goto fail
+"%PY%" dev_plots\plot_performance.py
+if errorlevel 1 goto fail
 echo.
 echo   Figures written to dev_plots\
+goto done
+
+:run_validate
+echo   Running the validation suite...
+"%PY%" validation\run_validation.py
+if errorlevel 1 goto fail
 goto done
 
 :run_shell
@@ -191,6 +204,7 @@ echo     demo     build one nozzle of each family, write exports to runs\
 echo     test     run the test suite
 echo     plots    regenerate the figures in dev_plots\
 echo     shell    python prompt with the package importable
+echo     validate run the validation suite
 echo     clean    remove caches and generated figures
 echo     help     this message
 echo.

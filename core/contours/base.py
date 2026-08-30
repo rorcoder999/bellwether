@@ -12,6 +12,7 @@ not set performance and is not what the CFD resolves.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
@@ -130,18 +131,36 @@ class Contour:
     def max_wall_angle(self) -> float:
         return float(np.max(self.wall_angle))
 
-    def divergence_loss(self) -> float:
-        """Divergence efficiency lambda [-], from the actual exit angle.
+    def divergence_loss(self, area_ratio: float | None = None) -> float:
+        """Divergence efficiency lambda [-], from the actual wall angle.
 
         For a conical nozzle this reduces to Rao's (1 + cos alpha)/2, but it is
-        computed from the contour's own exit angle rather than from a nominal
+        computed from the contour's own wall angle rather than from a nominal
         half-angle, which is the whole point of having the geometry: a bell and
         a cone of the same area ratio do not lose the same momentum.
 
+        Parameters
+        ----------
+        area_ratio : float, optional
+            Evaluate at this area ratio instead of at the exit.  This matters
+            for a **separated** nozzle: the flow leaves the wall upstream of
+            the exit, so the momentum it keeps is set by the wall angle where
+            it separated, not by the geometric exit angle.  Crediting a
+            separated bell with its exit angle flatters it enough to reverse a
+            comparison -- it made an over-expanded fixed nozzle appear to beat
+            a dual bell at sea level, which is the opposite of the truth.
+
         This is the geometric divergence factor only.  Boundary-layer and
-        kinetic losses are phase 6.
+        kinetic losses are handled in :mod:`core.performance`, and are not
+        modelled -- they are supplied.
         """
-        return 0.5 * (1.0 + float(np.cos(self.exit_angle)))
+        if area_ratio is None:
+            angle = self.exit_angle
+        else:
+            radius = self.throat_radius * math.sqrt(float(area_ratio))
+            radius = min(max(radius, float(self.y[0])), float(self.y[-1]))
+            angle = float(np.interp(radius, self.y, self.wall_angle))
+        return 0.5 * (1.0 + float(np.cos(angle)))
 
     # -- manipulation -------------------------------------------------------
 

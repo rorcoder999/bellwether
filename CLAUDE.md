@@ -53,11 +53,14 @@ the suite — write it early and never let it break.
 2. MOC: initial line, three unit processes, kernel marching       done
 3. Contour families: conical, TIC, Rao + export                   done
    (ideal/TIC blocked on Kliegel-Levine)
-4. Dual-bell geometry + extension families                        ← **current**
-5. Separation criteria + transition prediction + hysteresis
-6. Performance, altitude sweep, trajectory-integrated impulse
-7. UI / plotting layer
-8. Validation suite and parameter sweep driver
+4. Dual-bell geometry + extension families                        done
+5. Separation criteria + transition prediction + hysteresis       architecture done,
+   3 of 4 criteria blocked on sources
+6. Performance, altitude sweep, trajectory-integrated impulse     done
+7. UI / plotting layer                                            figures done,
+   viewer proposed in ui/VIEWER.md awaiting sign-off
+8. Validation suite and parameter sweep driver                    done
+   (6 pass, 0 fail, 2 blocked on data)
 
 ## Local conventions established in phase 1
 
@@ -122,3 +125,19 @@ the suite — write it early and never let it break.
 - **Where a family name maps to no distinct curve, say so.** CM is CP under an
   isentropic model, and the metadata records the aliasing rather than
   presenting two names for one contour.
+
+## Local conventions established in phases 5-8
+
+- **Rule 4 is enforced by the type.** `CriterionSpread` has no `.value`, no
+  `__float__` and no preferred member; the aggregates that exist (`band`,
+  `worst_case`) are named so that using one is a visible decision. A
+  one-member band reports `is_degenerate()` rather than passing as consensus.
+- **A loss factor that was applied must be visible in the result.**
+  `PerformancePoint.losses_applied` lists them, so no Isp can quietly include
+  a boundary-layer factor a reader did not know about.
+- **A separated nozzle keeps the divergence of its separation point**, not of
+  its geometric exit. Crediting the exit angle flatters an over-expanded
+  nozzle enough to reverse a dual-bell comparison.
+- **Validation publishes its ceilings.** The prescribed-wall march converges to
+  n = 35 and then fails; that is reported as a check, not avoided by picking a
+  working n.

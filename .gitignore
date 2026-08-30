@@ -15,3 +15,4 @@ runs/
 *.su2
 *.step
 *.igs
+validation/su2_crosscheck/
