@@ -28,6 +28,20 @@ things named below.** 554 tests green.
 
 ## Quick start
 
+Double-click `bellwether.bat`, or from a terminal:
+
+```bat
+bellwether setup
+bellwether demo
+```
+
+`setup` builds `.venv` and installs dependencies; `demo` builds one nozzle of
+each family and writes every export format into `runs/`. Other commands are
+`test`, `plots`, `shell`, `clean` and `help`. There is **no GUI yet** — the
+viewer is phase 7 — so the launcher runs the toolchain rather than an app.
+
+By hand, if you prefer:
+
 ```bash
 py -3.12 -m venv .venv
 .venv/Scripts/python.exe -m pip install -e ".[dev]"

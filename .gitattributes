@@ -1,0 +1,3 @@
+# Batch files must be CRLF: cmd.exe fails to resolve goto labels in an
+# LF-only .bat, with the unhelpful "cannot find the batch label specified".
+*.bat text eol=crlf

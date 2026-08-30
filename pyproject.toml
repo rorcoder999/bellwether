@@ -19,6 +19,8 @@ plots = ["matplotlib>=3.8"]
 # heavy dependency (CLAUDE.md, Stack).
 chem = ["rocketcea>=1.2"]
 cad = ["cadquery>=2.4"]
+# only for SweepResult.to_pandas(); the sweep itself returns plain dicts
+data = ["pandas>=2.0"]
 dev = ["pytest>=8.0", "matplotlib>=3.8"]
 
 [tool.setuptools]
