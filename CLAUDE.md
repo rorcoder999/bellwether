@@ -57,8 +57,8 @@ the suite — write it early and never let it break.
 5. Separation criteria + transition prediction + hysteresis       architecture done,
    3 of 4 criteria blocked on sources
 6. Performance, altitude sweep, trajectory-integrated impulse     done
-7. UI / plotting layer                                            figures done,
-   viewer proposed in ui/VIEWER.md awaiting sign-off
+7. UI / plotting layer                                            done
+   (figures in ui/plots.py, viewer in ui/app.py -- bellwether gui)
 8. Validation suite and parameter sweep driver                    done
    (6 pass, 0 fail, 2 blocked on data)
 
@@ -138,6 +138,11 @@ the suite — write it early and never let it break.
 - **A separated nozzle keeps the divergence of its separation point**, not of
   its geometric exit. Crediting the exit angle flatters an over-expanded
   nozzle enough to reverse a dual-bell comparison.
+- **The viewer has no geometry in it.** `ui/model.py` computes by calling
+  `core` and holds no widgets; `ui/app.py` holds widgets and no physics. There
+  must be exactly one implementation of the MOC and it is the tested one.
+- **A refused design is shown as a refusal**, never by leaving the last good
+  geometry on screen.
 - **Validation publishes its ceilings.** The prescribed-wall march converges to
   n = 35 and then fails; that is reported as a check, not avoided by picking a
   working n.

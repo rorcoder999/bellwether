@@ -1,17 +1,11 @@
-# The interactive viewer — proposal, not implementation
+# The interactive viewer — design, and what was built
 
-The brief asks for palette, type pairing and a layout wireframe **before**
-any CSS is written. This is that. Nothing in `ui/` implements an interactive
-viewer yet; `ui/plots.py` is the publication figure set, which is a different
-job and is done.
+This began as the proposal the brief asks for (palette, type pairing, layout
+before any CSS). It has since been **built**: `ui/app.py`, launched with
+`bellwether gui`. The design below is what it was built to; the closing
+section records the three open questions and how they were answered.
 
-## Why this is a proposal and not a build
-
-An interactive viewer is the one part of this project where the requirements
-are aesthetic rather than physical, so getting it wrong wastes effort in a way
-that a wrong contour does not — a wrong contour fails a test, a wrong palette
-just quietly looks cheap. Approve or redirect the three sections below and it
-is a day's work to build.
+`ui/plots.py` remains the separate publication figure set.
 
 ## Visual direction
 
@@ -115,11 +109,38 @@ than it saves. Live regeneration calls back into `core` rather than
 reimplementing any geometry in JavaScript — there must be exactly one
 implementation of the MOC, and it is the tested one.
 
-## Open questions for you
+## The three open questions, and how they were answered
 
-1. Web page, or a matplotlib/Qt window that runs beside SU2 on the same
-   machine? The brief mentions CSS, which implies web, but the rest of the
-   project is a local toolchain.
-2. Is the Pyodide route (shareable link, no install) worth the constraint it
-   puts on the Python side, or is this staying local?
-3. Should the viewer be able to *write* SU2 cases, or only look?
+Answered by building rather than by asking again, so all three stay open to
+redirection.
+
+1. **Web page or local window?** Local window — Tkinter with matplotlib
+   embedded. The deciding argument was not effort but the single-implementation
+   rule: a local window calls `core` directly, whereas a browser build would
+   have tempted a second copy of the geometry in JavaScript. Tkinter is also
+   stdlib, so the viewer adds no dependency. If the shareable link matters
+   more, the same `ui/model.py` serves a web front end unchanged — that is
+   exactly why it has no widgets in it.
+2. **Pyodide?** Not taken, for the same reason. Reopen it if the CV angle
+   outweighs proximity to SU2.
+3. **Should it write SU2 cases?** Yes — *Export SU2 case* writes CSV, spline,
+   `.geo` and `.cfg` for the current design and gives you the `gmsh` command.
+   It writes the same `TODO`-guarded `.cfg` the CLI does, so a case exported
+   from the GUI still refuses to run until you set the chamber conditions.
+
+## What the built window does differently from this sketch
+
+- **The design-space scatter is not in it.** A sweep is 80 seconds; a viewer
+  panel wants milliseconds. It belongs behind a "run sweep" action with a
+  progress bar, which is the obvious next increment.
+- **Solving is debounced and threaded.** A dual bell takes ~600 ms, so sliders
+  update their label live and schedule the solve for when they settle, on a
+  worker thread. The status line reports solving / solved / refused, because a
+  viewer that silently shows stale geometry is worse than one that admits it
+  is thinking.
+- **Refusals are first-class.** When the library rejects a design — "the wall
+  turned past axial" — the message is shown and the geometry is *not* redrawn.
+  Leaving the last good contour on screen would be actively misleading.
+- **The degenerate-band warning is in the panel**, as promised: while one
+  separation criterion is loaded, the viewer says so every time it reports a
+  transition altitude.
