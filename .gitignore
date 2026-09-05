@@ -16,3 +16,6 @@ runs/
 *.step
 *.igs
 validation/su2_crosscheck/
+
+# Local assistant working files
+.claude/
